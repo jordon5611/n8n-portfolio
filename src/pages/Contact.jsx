@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import emailjs from '@emailjs/browser';
 import AuroraBackground from '../components/ui/aurora-background';
 
 const Contact = () => {
@@ -11,27 +12,111 @@ const Contact = () => {
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitMessage, setSubmitMessage] = useState('');
+  const [submitError, setSubmitError] = useState('');
+  const [formErrors, setFormErrors] = useState({});
 
   const handleChange = (e) => {
     setFormData({
       ...formData,
       [e.target.name]: e.target.value
     });
+
+    // Clear error for this field when user starts typing
+    if (formErrors[e.target.name]) {
+      setFormErrors(prev => ({
+        ...prev,
+        [e.target.name]: ''
+      }));
+    }
+  };
+
+  const validateForm = () => {
+    const errors = {};
+
+    if (!formData.name.trim()) {
+      errors.name = 'Name is required';
+    } else if (formData.name.trim().length < 2) {
+      errors.name = 'Name must be at least 2 characters';
+    }
+
+    if (!formData.email.trim()) {
+      errors.email = 'Email is required';
+    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email)) {
+      errors.email = 'Please enter a valid email address';
+    }
+
+    if (!formData.subject.trim()) {
+      errors.subject = 'Subject is required';
+    } else if (formData.subject.trim().length < 3) {
+      errors.subject = 'Subject must be at least 3 characters';
+    }
+
+    if (!formData.message.trim()) {
+      errors.message = 'Message is required';
+    } else if (formData.message.trim().length < 10) {
+      errors.message = 'Message must be at least 10 characters';
+    }
+
+    return errors;
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    setIsSubmitting(true);
 
-    // Simulate form submission
-    setTimeout(() => {
-      setSubmitMessage('Thank you for your message! I\'ll get back to you soon.');
-      setFormData({ name: '', email: '', subject: '', message: '' });
+    // Validate form
+    const errors = validateForm();
+    if (Object.keys(errors).length > 0) {
+      setFormErrors(errors);
+      return;
+    }
+
+    setIsSubmitting(true);
+    setSubmitError('');
+    setSubmitMessage('');
+
+    try {
+      // EmailJS configuration - Replace with your actual credentials
+      const serviceId = import.meta.env.VITE_EMAILJS_SERVICE_ID || 'your_service_id';
+      const templateId = import.meta.env.VITE_EMAILJS_TEMPLATE_ID || 'your_template_id';
+      const publicKey = import.meta.env.VITE_EMAILJS_PUBLIC_KEY || 'your_public_key';
+
+      // Initialize EmailJS (if not already initialized)
+      if (publicKey !== 'your_public_key') {
+        emailjs.init(publicKey);
+      }
+
+      // Send email using EmailJS
+      const response = await emailjs.send(
+        serviceId,
+        templateId,
+        {
+          from_name: formData.name,
+          from_email: formData.email,
+          subject: formData.subject,
+          message: formData.message,
+          to_name: 'Waqar Naeem', // Your name
+          to_email: 'waqarnaeem5611@gmail.com' // Your email
+        }
+      );
+
+      if (response.status === 200) {
+        setSubmitMessage('Thank you for your message! I\'ll get back to you soon.');
+        setFormData({ name: '', email: '', subject: '', message: '' });
+      } else {
+        throw new Error('Failed to send message');
+      }
+    } catch (error) {
+      console.error('Form submission error:', error);
+      setSubmitError('Failed to send message. Please try again or contact me directly at waqarnaeem5611@gmail.com');
+    } finally {
       setIsSubmitting(false);
 
-      // Clear message after 5 seconds
-      setTimeout(() => setSubmitMessage(''), 5000);
-    }, 2000);
+      // Clear messages after 5 seconds
+      setTimeout(() => {
+        setSubmitMessage('');
+        setSubmitError('');
+      }, 5000);
+    }
   };
 
   return (
@@ -147,6 +232,12 @@ const Contact = () => {
                   </div>
                 )}
 
+                {submitError && (
+                  <div className="mb-6 p-4 bg-red-600/20 border border-red-500/50 rounded-lg text-red-300">
+                    {submitError}
+                  </div>
+                )}
+
                 <form onSubmit={handleSubmit} className="space-y-6">
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
@@ -160,9 +251,16 @@ const Contact = () => {
                         required
                         value={formData.name}
                         onChange={handleChange}
-                        className="w-full px-4 py-3 bg-gray-900/50 border border-gray-600 rounded-lg text-gray-100 placeholder-gray-400 focus:outline-none focus:border-purple-500 focus:ring-2 focus:ring-purple-500/20 transition-all"
+                        className={`w-full px-4 py-3 bg-gray-900/50 border rounded-lg text-gray-100 placeholder-gray-400 focus:outline-none focus:ring-2 transition-all ${
+                          formErrors.name
+                            ? 'border-red-500 focus:border-red-500 focus:ring-red-500/20'
+                            : 'border-gray-600 focus:border-purple-500 focus:ring-purple-500/20'
+                        }`}
                         placeholder="Your Name"
                       />
+                      {formErrors.name && (
+                        <p className="mt-1 text-sm text-red-400">{formErrors.name}</p>
+                      )}
                     </div>
 
                     <div>
@@ -176,9 +274,16 @@ const Contact = () => {
                         required
                         value={formData.email}
                         onChange={handleChange}
-                        className="w-full px-4 py-3 bg-gray-900/50 border border-gray-600 rounded-lg text-gray-100 placeholder-gray-400 focus:outline-none focus:border-purple-500 focus:ring-2 focus:ring-purple-500/20 transition-all"
+                        className={`w-full px-4 py-3 bg-gray-900/50 border rounded-lg text-gray-100 placeholder-gray-400 focus:outline-none focus:ring-2 transition-all ${
+                          formErrors.email
+                            ? 'border-red-500 focus:border-red-500 focus:ring-red-500/20'
+                            : 'border-gray-600 focus:border-purple-500 focus:ring-purple-500/20'
+                        }`}
                         placeholder="your@email.com"
                       />
+                      {formErrors.email && (
+                        <p className="mt-1 text-sm text-red-400">{formErrors.email}</p>
+                      )}
                     </div>
                   </div>
 
@@ -193,9 +298,16 @@ const Contact = () => {
                       required
                       value={formData.subject}
                       onChange={handleChange}
-                      className="w-full px-4 py-3 bg-gray-900/50 border border-gray-600 rounded-lg text-gray-100 placeholder-gray-400 focus:outline-none focus:border-purple-500 focus:ring-2 focus:ring-purple-500/20 transition-all"
+                      className={`w-full px-4 py-3 bg-gray-900/50 border rounded-lg text-gray-100 placeholder-gray-400 focus:outline-none focus:ring-2 transition-all ${
+                        formErrors.subject
+                          ? 'border-red-500 focus:border-red-500 focus:ring-red-500/20'
+                          : 'border-gray-600 focus:border-purple-500 focus:ring-purple-500/20'
+                      }`}
                       placeholder="How can I help you?"
                     />
+                    {formErrors.subject && (
+                      <p className="mt-1 text-sm text-red-400">{formErrors.subject}</p>
+                    )}
                   </div>
 
                   <div>
@@ -209,9 +321,16 @@ const Contact = () => {
                       rows="6"
                       value={formData.message}
                       onChange={handleChange}
-                      className="w-full px-4 py-3 bg-gray-900/50 border border-gray-600 rounded-lg text-gray-100 placeholder-gray-400 focus:outline-none focus:border-purple-500 focus:ring-2 focus:ring-purple-500/20 transition-all resize-none"
+                      className={`w-full px-4 py-3 bg-gray-900/50 border rounded-lg text-gray-100 placeholder-gray-400 focus:outline-none focus:ring-2 transition-all resize-none ${
+                        formErrors.message
+                          ? 'border-red-500 focus:border-red-500 focus:ring-red-500/20'
+                          : 'border-gray-600 focus:border-purple-500 focus:ring-purple-500/20'
+                      }`}
                       placeholder="Tell me about your automation needs..."
                     ></textarea>
+                    {formErrors.message && (
+                      <p className="mt-1 text-sm text-red-400">{formErrors.message}</p>
+                    )}
                   </div>
 
                   <button
